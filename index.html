@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>AI Tarot • Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{
+      --bg:#060612; --fg:#f6f3ff; --muted:#bdb6df; --glass:rgba(255,255,255,.06);
+      --border:rgba(255,255,255,.14); --accent:#8c6bff; --accent2:#2ad2ff; --accent3:#ff6ad5;
+      --glow:0 0 14px rgba(140,107,255,.65), 0 0 28px rgba(57,189,255,.35); --radius:16px;
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{
+      margin:0;color:var(--fg);
+      background:
+        radial-gradient(1000px 600px at 10% -10%, rgba(140,107,255,.25), transparent 60%),
+        radial-gradient(900px 700px at 100% 0%, rgba(57,189,255,.20), transparent 60%),
+        radial-gradient(800px 700px at 100% 100%, rgba(255,106,213,.16), transparent 60%),
+        #060612;
+      font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      -webkit-font-smoothing:antialiased;
+    }
+    .wrap{max-width:980px;margin:0 auto;padding:16px 14px 28px;position:relative}
+    .muted{color:var(--muted)} .tiny{font-size:12px}
+    .header{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;
+      position:sticky;top:0;z-index:9;background:linear-gradient(180deg, rgba(6,6,18,.9), rgba(6,6,18,.6));
+      backdrop-filter:blur(6px);padding:10px;border-bottom:1px solid var(--border);
+    }
+    .brand{display:flex;align-items:center;gap:10px}
+    .logo{width:34px;height:34px;border-radius:12px;background:conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));box-shadow:var(--glow);position:relative;overflow:hidden}
+    .logo::after{content:"";position:absolute;inset:2px;border-radius:10px;background:#09091a}
+    .title{font-weight:900;font-size:17px;letter-spacing:.3px}
+    .pill{border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 10px;font-weight:900;background:rgba(255,255,255,.06)}
+    .btn{
+      appearance:none;border:1px solid var(--border);background:linear-gradient(90deg, rgba(140,107,255,.25), rgba(57,189,255,.2));
+      color:#fff;border-radius:12px;padding:10px 14px;font-weight:900;cursor:pointer;
+      box-shadow:0 12px 40px rgba(140,107,255,.18);transition:transform .12s, box-shadow .2s, filter .2s;
+    }
+    .btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+    .btn.primary{background:linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow:var(--glow); border-color:transparent}
+    .btn.ghost{background:transparent}
+    .grid{display:grid;gap:12px}
+    @media (min-width:860px){ .grid.cols-2{grid-template-columns:repeat(2,1fr)} .grid.cols-3{grid-template-columns:repeat(3,1fr)} }
+    .card{border:1px solid var(--border);border-radius:var(--radius);background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.03))}
+    .card.pad{padding:14px}
+    .glass{border:1px solid var(--border);border-radius:var(--radius);background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));padding:14px}
+    h2{margin:0 0 10px 0;font-size:18px} h3{margin:0 0 8px 0;font-size:16px}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .spacer{height:6px}
+    .divider{height:1px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.18), transparent);margin:12px 0}
+    .actions{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)} @media (min-width:700px){ .actions{grid-template-columns:repeat(5,1fr)} }
+    .action{padding:12px;border-radius:14px;border:1px solid var(--border);background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));text-align:center;cursor:pointer;user-select:none;transition:transform .12s, box-shadow .2s}
+    .action:hover{transform:translateY(-2px);box-shadow:var(--glow)}
+    .ico{font-size:22px;margin-bottom:6px;display:inline-block;filter:drop-shadow(0 0 12px rgba(140,107,255,.65))}
+    input[type="text"],input[type="time"],input[type="number"],select{
+      appearance:none;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.03);color:var(--fg);outline:none;min-width:140px
+    }
+    input[type="range"]{width:220px}
+    .slider{position:relative;height:140px;overflow:hidden;border-radius:12px;border:1px solid var(--border);background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02))}
+    .slide{position:absolute;inset:0;padding:14px 14px 22px 14px;opacity:0;transform:scale(.98);transition:opacity .6s, transform .6s;display:flex;align-items:center;gap:12px}
+    .slide.active{opacity:1;transform:scale(1)}
+    .ava{width:48px;height:48px;border-radius:999px;background:radial-gradient(circle at 30% 30%, #fff, #bbb);border:2px solid rgba(255,255,255,.25);box-shadow:0 0 20px rgba(140,107,255,.35)}
+    .starline{color:#ffd147;text-shadow:0 0 12px rgba(255,209,71,.6)}
+    .dots{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:6px}
+    .dot{width:7px;height:7px;border-radius:8px;background:rgba(255,255,255,.25);transition:width .3s}
+    .dot.active{background:linear-gradient(90deg, var(--accent), var(--accent2));box-shadow:var(--glow);width:22px}
+    .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);display:none;align-items:flex-end;z-index:50}
+    .sheet.open{display:flex}
+    .box{background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));border-top:1px solid var(--border);width:100%;max-width:980px;margin:0 auto;border-radius:16px 16px 0 0;padding:14px}
+    .packs{display:grid;gap:10px}
+    .pack{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px}
+    @media (max-width:520px){ .pack{grid-template-columns:1fr} }
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{padding:8px 12px;border-radius:999px;border:1px solid var(--border);background:linear-gradient(90deg, rgba(140,107,255,.15), rgba(57,189,255,.12));cursor:pointer;font-weight:900}
+    .tab.active{background:linear-gradient(90deg, var(--accent), var(--accent2));box-shadow:var(--glow)}
+    .page{display:none;animation:fadeIn .35s ease both}
+    .page.active{display:block}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none}}
+    .zodiac-grid{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+    @media (min-width:680px){ .zodiac-grid{grid-template-columns:repeat(6,1fr)} }
+    .z-card{border:1px solid var(--border);border-radius:14px;padding:12px;text-align:center;cursor:pointer;background:radial-gradient(200px 120px at 50% 0%, rgba(140,107,255,.22), rgba(255,255,255,.02));transition:transform .12s, box-shadow .2s, border-color .2s}
+    .z-card:hover{transform:translateY(-2px);box-shadow:var(--glow);border-color:rgba(140,107,255,.5)}
+    .z-ico{font-size:26px;display:block;margin-bottom:6px;filter:drop-shadow(0 0 10px rgba(140,107,255,.6))}
+    .footnote{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <div class="title">AI Tarot • Mini App</div>
+          <div class="muted tiny" id="hello">@user</div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnTopup">Пополнить</button>
+        <div class="pill" id="clock">--:--</div>
+      </div>
+    </div>
+
+    <div class="row tabs" style="margin:8px 2px 12px 2px">
+      <div class="tab active" data-page="home">Главная</div>
+      <div class="tab" data-page="horoscope">Гороскоп</div>
+      <div class="tab" data-page="more">Ещё</div>
+    </div>
+
+    <section class="page active" id="page-home">
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="slider" id="slider">
+            <div class="slide active">
+              <div class="ava"></div>
+              <div><div class="starline">★★★★★</div>«Бот попал в точку! Эффектно и бережно.» — Анна</div>
+            </div>
+            <div class="slide"><div class="ava"></div><div><div class="starline">★★★★★</div>«Пакет купил, расклады шикарные, визуал огонь!» — Дмитрий</div></div>
+            <div class="slide"><div class="ava"></div><div><div class="starline">★★★★★</div>«Карта дня — мой утренний ритуал. Спасибо!» — Марина</div></div>
+            <div class="dots" id="dots"><div class="dot active"></div><div class="dot"></div><div class="dot"></div></div>
+          </div>
+        </div>
+        <div class="glass">
+          <h2>Быстрые действия</h2>
+          <div class="actions" style="margin-top:8px">
+            <div class="action" data-act="card_of_day"><div class="ico">🃏</div>Карта дня</div>
+            <div class="action" data-act="three"><div class="ico">🔮</div>3 карты</div>
+            <div class="action" data-act="week"><div class="ico">📅</div>Неделя</div>
+            <div class="action" data-act="yes_no"><div class="ico">❓</div>Да / Нет</div>
+            <div class="action" data-act="ask"><div class="ico">💬</div>Задать вопрос</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="card pad">
+        <h2>Конструктор расклада</h2>
+        <div class="row">
+          <span class="muted">Кол-во карт:</span>
+          <input id="cardsRange" type="range" min="2" max="10" value="3">
+          <span class="pill" id="cardsOut">3</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="topicInput" type="text" placeholder="Тема/вопрос (необязательно)" style="flex:1;min-width:220px">
+          <button class="btn primary" id="btnDoCustom">Сделать расклад</button>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="grid cols-3">
+        <div class="card pad">
+          <h3>Подписка «Карта дня»</h3>
+          <div class="row" style="margin-top:6px">
+            <span class="muted">Время:</span>
+            <input id="codTime" type="time" value="09:00">
+            <label class="row" style="gap:6px"><input id="codToggle" type="checkbox" checked>Включить</label>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="btn" id="btnCodSave">Сохранить</button></div>
+          <div class="tiny muted" style="margin-top:8px">Ежедневно пришлём карту дня в чат.</div>
+        </div>
+
+        <div class="card pad">
+          <h3>Промокод</h3>
+          <div class="row" style="margin-top:6px">
+            <input id="promoInput" type="text" placeholder="Введите промокод" style="flex:1;min-width:120px">
+            <button class="btn" id="btnPromo">Активировать</button>
+          </div>
+          <div class="divider"></div>
+          <h3>Реферальная ссылка</h3>
+          <div class="row" style="margin-top:6px">
+            <button class="btn ghost" id="btnRef">Показать ссылку</button>
+            <div class="tiny muted">За друга — бонус</div>
+          </div>
+        </div>
+
+        <div class="card pad">
+          <h3>Быстрые темы</h3>
+          <div class="row" style="margin-top:6px">
+            <button class="btn ghost fast" data-act="custom_spread" data-n="5" data-topic="Отношения и любовь">💞 Отношения</button>
+            <button class="btn ghost fast" data-act="custom_spread" data-n="5" data-topic="Карьера и работа">💼 Работа</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn ghost fast" data-act="custom_spread" data-n="5" data-topic="Финансы и доходы">💰 Финансы</button>
+            <button class="btn ghost fast-yn" data-topic="Мой шанс на успех">🎯 Да/Нет</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row">
+            <button class="btn" id="btnHistory">История</button>
+            <button class="btn ghost" id="btnSupport">Поддержка</button>
+          </div>
+        </div>
+      </div>
+      <div class="footnote" id="dbg">—</div>
+    </section>
+
+    <section class="page" id="page-horoscope">
+      <div class="card pad">
+        <h2 style="display:flex;align-items:center;gap:10px"><span style="filter:drop-shadow(0 0 10px rgba(255,106,213,.6))">✨</span>Магический гороскоп</h2>
+        <div class="row" style="margin-top:6px">
+          <span class="muted">Период:</span>
+          <select id="horPeriod"><option value="today">Сегодня</option><option value="week">Неделя</option></select>
+        </div>
+        <div class="zodiac-grid" style="margin-top:10px">
+          <div class="z-card" data-sign="aries"><span class="z-ico">♈</span>Овен</div>
+          <div class="z-card" data-sign="taurus"><span class="z-ico">♉</span>Телец</div>
+          <div class="z-card" data-sign="gemini"><span class="z-ico">♊</span>Близнецы</div>
+          <div class="z-card" data-sign="cancer"><span class="z-ico">♋</span>Рак</div>
+          <div class="z-card" data-sign="leo"><span class="z-ico">♌</span>Лев</div>
+          <div class="z-card" data-sign="virgo"><span class="z-ico">♍</span>Дева</div>
+          <div class="z-card" data-sign="libra"><span class="z-ico">♎</span>Весы</div>
+          <div class="z-card" data-sign="scorpio"><span class="z-ico">♏</span>Скорпион</div>
+          <div class="z-card" data-sign="sagittarius"><span class="z-ico">♐</span>Стрелец</div>
+          <div class="z-card" data-sign="capricorn"><span class="z-ico">♑</span>Козерог</div>
+          <div class="z-card" data-sign="aquarius"><span class="z-ico">♒</span>Водолей</div>
+          <div class="z-card" data-sign="pisces"><span class="z-ico">♓</span>Рыбы</div>
+        </div>
+        <div class="footnote">Нажмите на свой знак — пришлём бесплатный гороскоп в чат.</div>
+      </div>
+    </section>
+
+    <section class="page" id="page-more">
+      <div class="grid cols-2">
+        <div class="card pad">
+          <h2>Аккаунт</h2>
+          <div class="row" style="margin:8px 0">
+            <button class="btn" id="btnBalance">Показать баланс</button>
+            <button class="btn" id="btnPing">Проверить связь</button>
+          </div>
+          <div class="tiny muted">Если что-то не открывается — используйте кнопку «Проверить связь».</div>
+        </div>
+        <div class="card pad">
+          <h2>О приложении</h2>
+          <div class="muted">Нейро‑таро с визуальными раскладами, быстрыми ответами и магической эстетикой.</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet" id="shop">
+      <div class="box">
+        <div class="row" style="justify-content:space-between">
+          <h3 style="margin:0">Купить сообщения</h3>
+          <button class="btn ghost" id="shopClose">Закрыть</button>
+        </div>
+        <div class="packs" style="margin-top:10px">
+          <div class="pack"><div><span class="pill">100 сообщений</span></div><div class="muted">250 ₽</div><div><button class="btn primary buy" data-qty="100">Купить</button></div></div>
+          <div class="pack"><div><span class="pill">300 сообщений</span> <span class="pill" style="border-style:dashed">−10%</span></div><div class="muted">725 ₽</div><div><button class="btn primary buy" data-qty="300">Купить</button></div></div>
+          <div class="pack"><div><span class="pill">500 сообщений</span> <span class="pill" style="border-style:dashed">−15%</span></div><div class="muted">1180 ₽</div><div><button class="btn primary buy" data-qty="500">Купить</button></div></div>
+          <div class="pack"><div><span class="pill">1000 сообщений</span> <span class="pill" style="border-style:dashed">−20%</span></div><div class="muted">2250 ₽</div><div><button class="btn primary buy" data-qty="1000">Купить</button></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footnote" id="status">Готово.</div>
+  </div>
+
+  <!-- DEV STUB: кликабельность вне Telegram -->
+  <script>
+    (function ensureTelegramStub(){
+      if (!window.Telegram) window.Telegram = {};
+      if (!window.Telegram.WebApp) {
+        window.Telegram.WebApp = {
+          sendData: (p)=> { console.log('[DEV] sendData:', p); alert('DEV SEND:\n' + p); },
+          close: ()=> console.log('[DEV] close'),
+          openTelegramLink: (url)=> window.open(url, '_blank'),
+          openLink: (url)=> window.open(url, '_blank'),
+          requestWriteAccess: async()=>true,
+          ready: ()=> console.log('[DEV] ready'),
+          expand: ()=> console.log('[DEV] expand'),
+          initData: '',
+          initDataUnsafe: { user: { id: 123456, username: 'dev_user' }, receiver: { username: 'your_bot' } },
+          HapticFeedback: { impactOccurred: ()=>{} }
+        };
+        console.log('[DEV] Telegram WebApp stub enabled');
+      }
+    })();
+  </script>
+
+  <script>
+    // === helpers ===
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const isDev = tg?.initDataUnsafe?.user?.username === 'dev_user';
+    const statusEl = document.getElementById('status');
+    const helloEl = document.getElementById('hello');
+
+    function setStatus(s){ if(statusEl) statusEl.textContent = s; }
+    function haptic(type='light'){ try{ tg?.HapticFeedback?.impactOccurred(type); }catch(_){} }
+    function uuid4(){return'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c=='x'?r:(r&0x3|0x8);return v.toString(16)})}
+    function b64(s){ return btoa(unescape(encodeURIComponent(s))) }
+    function getBotUsername(){
+      const fromInit = tg?.initDataUnsafe?.receiver?.username;
+      const fromUrl = new URLSearchParams(location.search).get('bot');
+      return (fromInit || fromUrl || '').replace(/^@/,'');
+    }
+
+    async function send(action, extra={}){
+      const payloadObj = { action, nonce: uuid4(), ...extra };
+      const payload = JSON.stringify(payloadObj);
+      setStatus('Отправка…');
+
+      try { await tg?.requestWriteAccess(); } catch(e){ console.warn('requestWriteAccess err', e); }
+
+      let delivered = false;
+
+      const trySend = (label, delay)=> setTimeout(()=>{
+        try { tg?.sendData(payload); delivered = true; console.log(label,'ok'); }
+        catch(e){ console.warn(label,'err', e); }
+      }, delay);
+
+      trySend('sendData #1', 0);
+      trySend('sendData #2', 90);
+      trySend('sendData #3', 180);
+
+      // Резерв — deeplink /start wa_... (через 600мс)
+      setTimeout(()=>{
+        if (!delivered) {
+          const bot = getBotUsername();
+          if (bot) {
+            const link = `https://t.me/${bot}?start=${encodeURIComponent('wa_'+b64(payload))}`;
+            console.log('fallback →', link);
+            setStatus('Резервная отправка…');
+            try { tg?.openTelegramLink?.(link); } catch(e) { console.warn('openTelegramLink err', e); }
+            // На крайний случай — прямой переход
+            try { if (!isDev) window.location.href = link; } catch(_) {}
+          } else {
+            console.warn('fallback disabled: no bot username'); setStatus('Не удалось определить бота для резерва');
+          }
+        }
+      }, 600);
+
+      // Закрытие окна не принудительное — чтобы не «убить» отправку
+      setTimeout(()=>{ setStatus('Готово. Проверьте чат.'); }, 1200);
+    }
+
+    // === UI init ===
+    function initTelegram(){
+      try{
+        tg?.ready(); tg?.expand();
+        const u = tg?.initDataUnsafe?.user;
+        if (u && helloEl) helloEl.textContent = `@${u.username || 'user'} • id ${u.id}`;
+        const bot = getBotUsername();
+        setStatus(isDev ? 'DEV: демонстрационный режим'
+                        : (`Готово. Бот: ${bot || 'не определён'}. Нажмите кнопку — ответ придёт в чат.`));
+      }catch(e){ console.warn("TG init error", e); }
+    }
+
+    const fmt = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    function tick(){ const el=document.getElementById('clock'); if(el) el.textContent = fmt.format(new Date()); }
+    function initClock(){ tick(); setInterval(tick, 30_000); }
+
+    function initSlider(){
+      const host = document.getElementById('slider'); if(!host) return;
+      const slides = Array.from(host.querySelectorAll('.slide'));
+      const dots = Array.from(host.querySelectorAll('.dot'));
+      let i = 0;
+      setInterval(()=>{
+        slides[i].classList.remove('active'); dots[i].classList.remove('active');
+        i = (i+1) % slides.length;
+        slides[i].classList.add('active'); dots[i].classList.add('active');
+      }, 3800);
+    }
+
+    function initTabs(){
+      document.querySelectorAll('.tab').forEach(t=>{
+        t.addEventListener('click', ()=>{
+          document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+          t.classList.add('active');
+          const page = t.getAttribute('data-page');
+          document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+          document.getElementById('page-'+page).classList.add('active');
+          haptic();
+        });
+      });
+    }
+
+    function bindActions(){
+      document.getElementById('btnTopup')?.addEventListener('click', ()=>{ document.getElementById('shop').classList.add('open'); haptic(); });
+      document.getElementById('shopClose')?.addEventListener('click', ()=>{ document.getElementById('shop').classList.remove('open'); haptic(); });
+      document.querySelectorAll('.buy').forEach(b=> b.addEventListener('click', ()=>{
+        const qty=parseInt(b.getAttribute('data-qty'),10)||100; haptic('medium'); send('buy', {qty});
+      }));
+
+      document.querySelectorAll('.action').forEach(el=>{
+        el.addEventListener('click', ()=>{
+          const act = el.getAttribute('data-act'); haptic();
+          if (act === 'ask'){
+            const q = prompt('Введите ваш вопрос (сделаем расклад из 3 карт):'); if (!q) return;
+            return send('custom_spread', { n: 3, topic: q });
+          }
+          if (act === 'yes_no'){
+            const q = prompt('Ваш вопрос (Да/Нет):'); if (!q) return;
+            return send('yes_no', { question: q });
+          }
+          return send(act);
+        });
+      });
+
+      const range = document.getElementById('cardsRange');
+      const out = document.getElementById('cardsOut');
+      range?.addEventListener('input', ()=> out.textContent = String(range.value));
+      document.getElementById('btnDoCustom')?.addEventListener('click', ()=>{
+        const n = parseInt(range.value, 10) || 3;
+        const topic = (document.getElementById('topicInput').value || '').trim();
+        haptic('medium'); send('custom_spread', { n, topic });
+      });
+
+      document.getElementById('btnCodSave')?.addEventListener('click', ()=>{
+        const on = !!document.getElementById('codToggle').checked;
+        const time = (document.getElementById('codTime').value || '09:00').slice(0,5);
+        send('cod_sub', { on, time });
+      });
+
+      document.getElementById('btnPromo')?.addEventListener('click', ()=>{
+        const code = (document.getElementById('promoInput').value || '').trim(); if (!code) return;
+        send('promo', { code });
+      });
+      document.getElementById('btnRef')?.addEventListener('click', ()=> send('ref_show'));
+      document.getElementById('btnHistory')?.addEventListener('click', ()=> send('history'));
+      document.getElementById('btnSupport')?.addEventListener('click', ()=>{
+        try { tg.openLink('https://t.me/your_support'); } catch(_) { send('support'); }
+      });
+
+      document.getElementById('btnBalance')?.addEventListener('click', ()=> send('balance'));
+      document.getElementById('btnPing')?.addEventListener('click', ()=> send('ping', {ts: Date.now()}));
+
+      document.querySelectorAll('.z-card').forEach(card=>{
+        card.addEventListener('click', ()=>{
+          const sign = card.getAttribute('data-sign');
+          const period = document.getElementById('horPeriod').value;
+          haptic(); send('horoscope', { sign, period });
+        });
+      });
+    }
+
+    function start(){
+      initTelegram();
+      initClock();
+      initSlider();
+      initTabs();
+      bindActions();
+    }
+
+    document.addEventListener('DOMContentLoaded', start);
+    if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(start, 0);
+  </script>
+</body>
+</html>
